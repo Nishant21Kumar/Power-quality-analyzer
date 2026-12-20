@@ -12,6 +12,16 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+def _ver(v):
+    try:
+        return tuple(int(p) for p in v.split(".")[:2])
+    except ValueError:
+        return (0, 0)
+
+
+# Newer Streamlit uses width="stretch"; older versions use use_container_width.
+STRETCH = {"width": "stretch"} if _ver(st.__version__) >= (1, 50) else {"use_container_width": True}
+
 # ---------------------------------------------------------------- palette
 INK = "#14212e"
 MUTED = "#5d6c7b"
@@ -36,9 +46,7 @@ DISTURBANCES = ["Normal", "Voltage Sag", "Voltage Swell", "Harmonics", "Transien
 st.markdown(
     f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap');
-
-html, body, .stApp, [class*="css"] {{ font-family: 'Instrument Sans', system-ui, sans-serif; }}
+html, body, .stApp, [class*="css"] {{ font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }}
 .stApp {{ background: #eef1f5; color: {INK}; }}
 header[data-testid="stHeader"] {{ background: transparent; }}
 .block-container {{ padding-top: 2rem; padding-bottom: 3rem; max-width: 1280px; }}
@@ -181,7 +189,7 @@ def style(fig, height):
     fig.update_layout(
         height=height,
         paper_bgcolor=PANEL, plot_bgcolor=PANEL,
-        font=dict(family="Instrument Sans, system-ui, sans-serif", color=INK, size=13),
+        font=dict(family="Segoe UI, system-ui, sans-serif", color=INK, size=13),
         margin=dict(l=56, r=24, t=36, b=44),
         hovermode="x unified",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
@@ -345,19 +353,19 @@ tab_over, tab_fft, tab_wave, tab_data = st.tabs(["Overview", "Spectrum", "Wavele
 
 with tab_over:
     st.plotly_chart(overview_figure(t, signal, res, ev_start, ev_end),
-                    width="stretch", config={"displaylogo": False})
+                    **STRETCH, config={"displaylogo": False})
     st.caption(f"{len(signal):,} samples at {sampling_rate:,} Hz · shaded band marks the event.")
 
 with tab_fft:
     st.plotly_chart(spectrum_figure(res["freqs"], res["spectrum"], frequency, sampling_rate),
-                    width="stretch", config={"displaylogo": False})
+                    **STRETCH, config={"displaylogo": False})
     s1, s2 = st.columns(2)
     s1.metric(f"Fundamental ({frequency} Hz)", f"{features['Fundamental amplitude']:.4f}")
     s2.metric(f"3rd harmonic ({3 * frequency} Hz)", f"{features['3rd harmonic amplitude']:.4f}")
 
 with tab_wave:
     fig_w, names = wavelet_figure(res["coeffs"], res["level"])
-    st.plotly_chart(fig_w, width="stretch", config={"displaylogo": False})
+    st.plotly_chart(fig_w, **STRETCH, config={"displaylogo": False})
     st.caption(f"Daubechies 4 wavelet, {res['level']} levels. D1 is the finest detail and reacts first to sharp spikes.")
     st.dataframe(
         pd.DataFrame({
@@ -366,7 +374,7 @@ with tab_wave:
             "Max absolute value": [float(np.max(np.abs(c))) for c in res["coeffs"]],
             "Energy": [float(np.sum(c ** 2)) for c in res["coeffs"]],
         }).round(5),
-        width="stretch", hide_index=True,
+        **STRETCH, hide_index=True,
     )
 
 with tab_data:
@@ -374,14 +382,14 @@ with tab_data:
     with left:
         st.dataframe(
             pd.DataFrame({"Feature": list(features), "Value": list(features.values())}).round(5),
-            width="stretch", hide_index=True, height=440,
+            **STRETCH, hide_index=True, height=440,
         )
     with right:
         st.markdown("**Export**")
         st.write("Save the generated waveform to analyze it elsewhere.")
         csv = pd.DataFrame({"Time (s)": t, "Amplitude": signal}).to_csv(index=False).encode("utf-8")
         st.download_button("Download signal as CSV", csv, "power_quality_signal.csv",
-                           "text/csv", width="stretch", type="primary")
+                           "text/csv", **STRETCH, type="primary")
 
 st.markdown(
     '<div class="footnote">Educational simulation. The detector uses simple limits and is not a '
